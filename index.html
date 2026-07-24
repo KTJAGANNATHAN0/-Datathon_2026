@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>KSP Crime Intelligence Platform — Prototype</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+  :root{
+    --bg:#0A101C;
+    --panel:#101828;
+    --panel-2:#141F33;
+    --border:#223049;
+    --border-soft:#1A2438;
+    --text:#E7ECF5;
+    --text-dim:#8FA0BD;
+    --text-faint:#526078;
+    --alert:#E5483C;
+    --alert-glow:#FF6B5B;
+    --teal:#2FD9C4;
+    --teal-dim:#1B5E56;
+    --amber:#F5A623;
+    --violet:#9A8CF2;
+    --saffron:#FF9F43;
+    --green:#4ADE80;
+    --radius:10px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{background:var(--bg); color:var(--text); font-family:'IBM Plex Sans',sans-serif; width:100%; height:100%;}
+  ::selection{background:var(--teal); color:#04211D;}
+  ::-webkit-scrollbar{width:8px; height:8px;}
+  ::-webkit-scrollbar-thumb{background:#26344F; border-radius:4px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  .disp{font-family:'Space Grotesk',sans-serif;}
+
+  #app{display:flex; flex-direction:column; min-height:100vh;}
+
+  /* ===== HEADER ===== */
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 22px; border-bottom:1px solid var(--border);
+    background:linear-gradient(180deg, #0D1526 0%, #0A101C 100%);
+    position:sticky; top:0; z-index:50;
+  }
+  .brand{display:flex; align-items:center; gap:12px;}
+  .brand-mark{
+    width:38px; height:38px; border-radius:8px;
+    background:conic-gradient(from 220deg, var(--teal), var(--saffron), var(--alert), var(--teal));
+    display:flex; align-items:center; justify-content:center;
+    position:relative;
+  }
+  .brand-mark::after{
+    content:""; position:absolute; inset:3px; background:var(--bg); border-radius:6px;
+  }
+  .brand-mark span{
+    position:relative; z-index:2; font-family:'Space Grotesk'; font-weight:700; font-size:14px; color:var(--teal);
+  }
+  .brand-text .t1{font-family:'Space Grotesk'; font-weight:700; font-size:15px; letter-spacing:0.3px;}
+  .brand-text .t2{font-size:11px; color:var(--text-dim); letter-spacing:0.5px; text-transform:uppercase; margin-top:1px;}
+  .header-right{display:flex; align-items:center; gap:18px;}
+  .status-chip{
+    display:flex; align-items:center; gap:7px; font-size:11.5px; color:var(--text-dim);
+    padding:6px 11px; border:1px solid var(--border); border-radius:20px; background:var(--panel);
+  }
+  .dot-live{width:7px; height:7px; border-radius:50%; background:var(--green); box-shadow:0 0 0 0 rgba(74,222,128,.6); animation:pulseDot 2s infinite;}
+  @keyframes pulseDot{0%{box-shadow:0 0 0 0 rgba(74,222,128,.55);}70%{box-shadow:0 0 0 7px rgba(74,222,128,0);}100%{box-shadow:0 0 0 0 rgba(74,222,128,0);}}
+  .clock{font-size:11.5px; color:var(--text-dim);}
+
+  /* ===== TABS ===== */
+  nav.tabs{
+    display:flex; gap:2px; padding:0 22px; border-bottom:1px solid var(--border);
+    background:#0B1220; overflow-x:auto;
+  }
+  nav.tabs button{
+    background:none; border:none; color:var(--text-dim); font-family:'Space Grotesk'; font-size:13px; font-weight:500;
+    padding:13px 16px; cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap; letter-spacing:.2px;
+    transition:color .15s ease;
+  }
+  nav.tabs button:hover{color:var(--text);}
+  nav.tabs button.active{color:var(--teal); border-bottom-color:var(--teal);}
+  nav.tabs button .idx{color:var(--text-faint); margin-right:7px; font-family:'IBM Plex Mono';}
+  nav.tabs button.active .idx{color:var(--teal);}
+
+  /* ===== FILTER BAR ===== */
+  .filterbar{
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:12px 22px; border-bottom:1px solid var(--border-soft); background:var(--panel);
+  }
+  .fgroup{display:flex; align-items:center; gap:8px;}
+  .fgroup label{font-size:10.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--text-faint);}
+  select, .pillbtn{
+    background:var(--panel-2); border:1px solid var(--border); color:var(--text);
+    font-family:'IBM Plex Sans'; font-size:12.5px; padding:6px 10px; border-radius:6px; cursor:pointer;
+  }
+  select:focus, .pillbtn:focus{outline:2px solid var(--teal); outline-offset:1px;}
+  .chip-row{display:flex; gap:6px; flex-wrap:wrap;}
+  .chip{
+    font-size:11.5px; padding:5px 10px; border-radius:20px; border:1px solid var(--border);
+    background:var(--panel-2); color:var(--text-dim); cursor:pointer; user-select:none; transition:all .12s ease;
+  }
+  .chip.on{background:rgba(47,217,196,.14); border-color:var(--teal); color:var(--teal);}
+  .spacer{flex:1;}
+  .reset-link{font-size:11.5px; color:var(--text-faint); cursor:pointer; text-decoration:underline; text-underline-offset:2px;}
+  .reset-link:hover{color:var(--text-dim);}
+
+  /* ===== KPI STRIP ===== */
+  .kpistrip{display:grid; grid-template-columns:repeat(5,1fr); gap:1px; background:var(--border-soft); border-bottom:1px solid var(--border);}
+  .kpi{background:var(--bg); padding:14px 20px;}
+  .kpi .label{font-size:10.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--text-faint); margin-bottom:6px;}
+  .kpi .value{font-family:'Space Grotesk'; font-size:26px; font-weight:600; display:flex; align-items:baseline; gap:8px;}
+  .kpi .delta{font-family:'IBM Plex Mono'; font-size:11.5px;}
+  .delta.up{color:var(--alert);}
+  .delta.down{color:var(--green);}
+
+  main{flex:1; padding:20px 22px 40px; max-width:1500px; width:100%; margin:0 auto;}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  .grid2{display:grid; grid-template-columns:1.35fr 1fr; gap:16px;}
+  .grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:16px;}
+  @media(max-width:1100px){.grid2,.grid3{grid-template-columns:1fr;}}
+
+  .panel{
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    padding:16px 18px; margin-bottom:16px;
+  }
+  .panel-head{display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:12px; gap:10px;}
+  .panel-head h3{font-family:'Space Grotesk'; font-size:14.5px; font-weight:600; letter-spacing:.2px;}
+  .panel-head p{font-size:11.5px; color:var(--text-faint); margin-top:3px; max-width:520px;}
+  .badge{font-size:10px; padding:3px 8px; border-radius:5px; font-family:'IBM Plex Mono'; letter-spacing:.3px;}
+  .badge.hot{background:rgba(229,72,60,.14); color:var(--alert-glow); border:1px solid rgba(229,72,60,.35);}
+  .badge.ai{background:rgba(154,140,242,.14); color:var(--violet); border:1px solid rgba(154,140,242,.35);}
+  .badge.watch{background:rgba(245,166,35,.14); color:var(--amber); border:1px solid rgba(245,166,35,.35);}
+
+  /* ===== SIGNATURE: DISTRICT CLOCK-MAP ===== */
+  #mapgrid{
+    display:grid; grid-template-columns:repeat(7, 1fr); gap:7px; padding:6px 2px;
+  }
+  .tile{
+    position:relative; aspect-ratio:1/1; border-radius:9px; cursor:pointer;
+    border:1px solid var(--border); display:flex; align-items:center; justify-content:center;
+    transition:transform .12s ease, border-color .12s ease;
+  }
+  .tile:hover{transform:translateY(-2px); border-color:var(--teal);}
+  .tile.selected{border-color:var(--teal); box-shadow:0 0 0 1px var(--teal);}
+  .tile .name{
+    position:absolute; bottom:3px; left:0; right:0; text-align:center; font-size:7.4px;
+    letter-spacing:.2px; color:rgba(231,236,245,.75); font-family:'IBM Plex Mono'; pointer-events:none;
+    line-height:1.05; padding:0 2px;
+  }
+  .tile .count{font-family:'Space Grotesk'; font-weight:700; font-size:15px; color:#fff;}
+  .tile.hotspot::before{
+    content:""; position:absolute; inset:-3px; border-radius:12px; border:1.5px solid var(--alert-glow);
+    animation:tilePulse 1.7s ease-in-out infinite;
+  }
+  @keyframes tilePulse{
+    0%{ box-shadow:0 0 0 0 rgba(255,107,91,.55); opacity:1;}
+    70%{ box-shadow:0 0 0 8px rgba(255,107,91,0); opacity:.5;}
+    100%{ box-shadow:0 0 0 0 rgba(255,107,91,0); opacity:1;}
+  }
+  .clockring{position:absolute; inset:0;}
+  .maplegend{display:flex; align-items:center; gap:18px; margin-top:12px; font-size:11px; color:var(--text-dim); flex-wrap:wrap;}
+  .legend-scale{display:flex; align-items:center; gap:5px;}
+  .legend-scale .sw{width:14px; height:14px; border-radius:3px;}
+  .legend-item{display:flex; align-items:center; gap:6px;}
+  .legend-ring{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--alert-glow);}
+
+  /* ===== DISTRICT DRILLDOWN ===== */
+  #drilldown .ps-row{display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--border-soft);}
+  #drilldown .ps-row:last-child{border-bottom:none;}
+  #drilldown .ps-name{font-size:12px; width:150px; flex-shrink:0; color:var(--text-dim);}
+  #drilldown .ps-bar-track{flex:1; height:7px; background:var(--panel-2); border-radius:4px; overflow:hidden;}
+  #drilldown .ps-bar-fill{height:100%; border-radius:4px; background:linear-gradient(90deg,var(--teal-dim),var(--teal));}
+  #drilldown .ps-val{font-family:'IBM Plex Mono'; font-size:11.5px; width:28px; text-align:right; color:var(--text-dim);}
+  .empty-hint{color:var(--text-faint); font-size:12.5px; padding:30px 10px; text-align:center; line-height:1.6;}
+
+  /* ===== TREND CHART ===== */
+  .hourbar rect{transition:opacity .1s;}
+  .axis text{fill:var(--text-faint); font-size:10px; font-family:'IBM Plex Mono';}
+  .axis path, .axis line{stroke:var(--border);}
+  .gridline{stroke:var(--border-soft); stroke-dasharray:2,3;}
+
+  /* ===== NETWORK ===== */
+  #networkwrap{display:grid; grid-template-columns:1fr 300px; gap:16px;}
+  @media(max-width:1100px){#networkwrap{grid-template-columns:1fr;}}
+  #netviz{width:100%; height:480px; background:radial-gradient(circle at 50% 30%, #0F1B30 0%, #0A101C 70%); border-radius:8px; border:1px solid var(--border-soft);}
+  .netlegend{display:flex; gap:16px; margin-top:10px; font-size:11px; color:var(--text-dim); flex-wrap:wrap;}
+  .netlegend .li{display:flex; align-items:center; gap:6px;}
+  .netlegend .dot{width:10px; height:10px; border-radius:50%;}
+  #nodepanel{background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:14px;}
+  #nodepanel h4{font-family:'Space Grotesk'; font-size:14px; margin-bottom:4px;}
+  #nodepanel .role{font-size:11px; color:var(--text-faint); margin-bottom:12px; text-transform:uppercase; letter-spacing:.4px;}
+  #nodepanel .field{margin-bottom:10px;}
+  #nodepanel .field .k{font-size:10.5px; color:var(--text-faint); text-transform:uppercase; letter-spacing:.4px; margin-bottom:3px;}
+  #nodepanel .field .v{font-size:12.5px; color:var(--text);}
+  .mo-tag{display:inline-block; font-size:10.5px; padding:3px 8px; margin:2px 4px 0 0; border-radius:5px; background:rgba(154,140,242,.14); color:var(--violet); border:1px solid rgba(154,140,242,.3); font-family:'IBM Plex Mono';}
+
+  /* ===== RISK / ANOMALY ===== */
+  .riskrow{display:flex; align-items:center; gap:12px; padding:9px 0; border-bottom:1px solid var(--border-soft);}
+  .riskrow:last-child{border-bottom:none;}
+  .rank{width:20px; font-family:'IBM Plex Mono'; color:var(--text-faint); font-size:12px;}
+  .riskname{width:150px; font-size:12.5px; flex-shrink:0;}
+  .risktrack{flex:1; height:9px; background:var(--panel-2); border-radius:5px; overflow:hidden; position:relative;}
+  .riskfill{height:100%; border-radius:5px;}
+  .riskscore{width:38px; text-align:right; font-family:'IBM Plex Mono'; font-size:12px;}
+  .risktier{width:76px; text-align:right; font-size:10px; text-transform:uppercase; letter-spacing:.4px;}
+
+  .anomaly-card{
+    border:1px solid var(--border); background:var(--panel-2); border-radius:8px; padding:12px 14px; margin-bottom:10px;
+    border-left:3px solid var(--amber);
+  }
+  .anomaly-card .top{display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;}
+  .anomaly-card .id{font-family:'IBM Plex Mono'; font-size:11px; color:var(--text-faint);}
+  .anomaly-card .conf{font-family:'IBM Plex Mono'; font-size:11px; color:var(--amber);}
+  .anomaly-card .desc{font-size:12.5px; color:var(--text-dim); line-height:1.5;}
+  .anomaly-card .tags{margin-top:8px;}
+
+  #scatter{width:100%; height:320px;}
+  .scat-dot{transition:opacity .1s;}
+  .tooltip{
+    position:fixed; pointer-events:none; background:#0D1526; border:1px solid var(--border); border-radius:6px;
+    padding:8px 10px; font-size:11.5px; color:var(--text); z-index:200; box-shadow:0 8px 24px rgba(0,0,0,.4);
+    max-width:220px; line-height:1.5; display:none;
+  }
+  .tooltip b{color:var(--teal); font-family:'IBM Plex Mono';}
+
+  footer{padding:16px 22px; border-top:1px solid var(--border-soft); font-size:11px; color:var(--text-faint); text-align:center;}
+  footer b{color:var(--text-dim);}
+
+  .section-note{font-size:11px; color:var(--text-faint); margin-top:8px; line-height:1.6;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <div class="brand">
+      <div class="brand-mark"><span>SC</span></div>
+      <div class="brand-text">
+        <div class="t1">SCRB Crime Intelligence Platform</div>
+        <div class="t2">Karnataka State Police · Prototype</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="status-chip"><span class="dot-live"></span> Synthetic data feed — demo mode</div>
+      <div class="clock mono" id="clock"></div>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="active" data-view="hotspot"><span class="idx">01</span>Hotspot Map</button>
+    <button data-view="network"><span class="idx">02</span>Network &amp; Link Analysis</button>
+    <button data-view="predictive"><span class="idx">03</span>Predictive Intelligence</button>
+  </nav>
+
+  <div class="filterbar">
+    <div class="fgroup">
+      <label>District</label>
+      <select id="districtSelect"><option value="ALL">All districts</option></select>
+    </div>
+    <div class="fgroup">
+      <label>Time window</label>
+      <select id="windowSelect">
+        <option value="7">Last 7 days</option>
+        <option value="30" selected>Last 30 days</option>
+        <option value="90">Last quarter</option>
+        <option value="365">Last 12 months</option>
+      </select>
+    </div>
+    <div class="fgroup chip-row" id="categoryChips"></div>
+    <div class="spacer"></div>
+    <div class="reset-link" id="resetFilters">Reset filters</div>
+  </div>
+
+  <div class="kpistrip" id="kpiStrip"></div>
+
+  <main>
+    <!-- ============ VIEW 1: HOTSPOT MAP ============ -->
+    <div class="view active" id="view-hotspot">
+      <div class="grid2">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Spatiotemporal Hotspot Grid <span class="badge hot" style="margin-left:8px;">Live</span></h3>
+              <p>Schematic district layout (relative geography, not to scale). Tile shade = incident density. Pulsing red ring = a CrimeHead/SubHead spiking vs. historical average. Corner ticks = peak hour-of-day distribution. Classification follows the CrimeHead → CrimeSubHead taxonomy from the CaseMaster schema.</p>
+            </div>
+          </div>
+          <div id="mapgrid"></div>
+          <div class="maplegend">
+            <div class="legend-scale">
+              <span style="font-size:10.5px; color:var(--text-faint);">Density</span>
+              <div class="sw" style="background:#132436;"></div>
+              <div class="sw" style="background:#1B5E56;"></div>
+              <div class="sw" style="background:#2FD9C4;"></div>
+            </div>
+            <div class="legend-item"><span class="legend-ring"></span> Emerging trend alert (spike vs. baseline)</div>
+            <div class="legend-item"><span style="width:12px;height:12px;border-radius:3px;background:var(--amber);display:inline-block;"></span> Peak-hour tick (24h clock, midnight at top)</div>
+          </div>
+        </div>
+
+        <div class="panel" id="drilldownPanel">
+          <div class="panel-head">
+            <div>
+              <h3 id="drilldownTitle">District Drill-down</h3>
+              <p id="drilldownSub">Select a district tile to inspect police-station level activity and MO breakdown.</p>
+            </div>
+          </div>
+          <div id="drilldown"><div class="empty-hint">No district selected.<br>Click any tile on the map to drill down.</div></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>Emerging Trend Alerts — 12 Month Incident Volume</h3>
+            <p>Category totals across the selected filters. Amber markers flag months where volume deviated &gt;20% from the trailing 6-month average.</p>
+          </div>
+        </div>
+        <svg id="trendchart" width="100%" height="260"></svg>
+      </div>
+    </div>
+
+    <!-- ============ VIEW 2: NETWORK ============ -->
+    <div class="view" id="view-network">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>Criminological Network &amp; Link Analysis <span class="badge ai" style="margin-left:8px;">AI-linked</span></h3>
+            <p>Node-based map connecting suspects, victims, and recurring locations across incident records. Drag nodes to explore; click a node for its profile, incident history, and Modus Operandi signature.</p>
+          </div>
+        </div>
+        <div id="networkwrap">
+          <div>
+            <svg id="netviz"></svg>
+            <div class="netlegend">
+              <div class="li"><span class="dot" style="background:var(--alert-glow);"></span> Accused</div>
+              <div class="li"><span class="dot" style="background:var(--teal);"></span> Victim (CaseMaster-linked)</div>
+              <div class="li"><span class="dot" style="background:var(--amber);"></span> Unit / recurring location</div>
+              <div class="li"><span class="dot" style="background:var(--violet);"></span> Repeat offender (AccusedMasterID, 3+ linked cases)</div>
+            </div>
+          </div>
+          <div id="nodepanel">
+            <div class="empty-hint">Click a node to view its profile,<br>linked incidents, and MO tags.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ VIEW 3: PREDICTIVE ============ -->
+    <div class="view" id="view-predictive">
+      <div class="grid2">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Predictive Risk Scoring <span class="badge ai" style="margin-left:8px;">Model output</span></h3>
+              <p>Composite 0–100 risk index blending recent incident velocity, historical seasonality, and socio-economic covariates. Illustrative model on synthetic data — not a validated forecast.</p>
+            </div>
+          </div>
+          <div id="riskList"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Anomaly Detection <span class="badge watch" style="margin-left:8px;">Review queue</span></h3>
+              <p>Incidents whose pattern deviates from the district's typical profile — flagged for investigator review.</p>
+            </div>
+          </div>
+          <div id="anomalyList"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>Socio-Economic Correlation</h3>
+            <p>Each point is a district: urbanization rate vs. crime incidents per lakh population. Bubble size = population. Explores the "why" behind spatial patterns.</p>
+          </div>
+        </div>
+        <svg id="scatter"></svg>
+        <div class="section-note">Correlation shown is descriptive, derived from synthetic covariates — intended to illustrate the analysis pattern SCRB analysts would run against verified census and NCRB data.</div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <b>Prototype build</b> — synthetic data generated for demonstration only, structured to mirror the KSP FIR ER schema (CaseMaster, Accused, Victim, Unit, CrimeHead/CrimeSubHead, CaseCategory, GravityOffence). Not connected to live KSP / SCRB systems.
+  </footer>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+/* =========================================================
+   SEEDED RNG (reproducible synthetic data)
+========================================================= */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+}
+const rng = mulberry32(20260724);
+const rnd = (min,max)=> min + rng()*(max-min);
+const rndi = (min,max)=> Math.floor(rnd(min,max+1));
+const pick = arr => arr[Math.floor(rng()*arr.length)];
+
+/* =========================================================
+   DISTRICT DATA (schematic grid coords; real relative geography)
+========================================================= */
+const DISTRICTS = [
+  {n:"Bidar", r:0,c:6}, {n:"Kalaburagi", r:0,c:5}, {n:"Vijayapura", r:0,c:3}, {n:"Belagavi", r:0,c:1},
+  {n:"Yadgir", r:1,c:5}, {n:"Raichur", r:1,c:6}, {n:"Bagalkot", r:1,c:3}, {n:"Uttara Kannada", r:1,c:0},
+  {n:"Dharwad", r:1,c:1}, {n:"Gadag", r:1,c:2}, {n:"Koppal", r:2,c:4}, {n:"Ballari", r:2,c:5},
+  {n:"Vijayanagara", r:2,c:3}, {n:"Haveri", r:2,c:2}, {n:"Davanagere", r:3,c:3}, {n:"Chitradurga", r:3,c:4},
+  {n:"Shivamogga", r:3,c:2}, {n:"Udupi", r:3,c:0}, {n:"Chikkamagaluru", r:4,c:2}, {n:"Tumakuru", r:4,c:4},
+  {n:"Kolar", r:4,c:6}, {n:"Chikballapur", r:4,c:5}, {n:"Dakshina Kannada", r:4,c:0}, {n:"Hassan", r:5,c:2},
+  {n:"Mandya", r:5,c:3}, {n:"Bengaluru Rural", r:5,c:5}, {n:"Bengaluru Urban", r:5,c:6}, {n:"Ramanagara", r:5,c:4},
+  {n:"Kodagu", r:6,c:1}, {n:"Mysuru", r:6,c:2}, {n:"Chamarajanagar", r:6,c:3}
+];
+
+// Crime Head -> Crime Sub-Head taxonomy (mirrors CrimeHead / CrimeSubHead tables in the FIR ER schema)
+const CRIME_TAXONOMY = {
+  "Crimes Against Body": ["Murder","Assault","Grievous Hurt","Kidnapping"],
+  "Crimes Against Property": ["Theft","Burglary","Robbery","Vehicle Theft"],
+  "Crimes Against Women": ["Domestic Violence","Molestation","Dowry Harassment"],
+  "Economic Offences": ["Fraud","Cheating","Criminal Breach of Trust"],
+  "Cyber Crime": ["Cybercrime","Online Financial Fraud"],
+  "Public Order & Misc.": ["Chain Snatching","Narcotics (NDPS)"]
+};
+const CATEGORIES = Object.values(CRIME_TAXONOMY).flat();
+const HEAD_OF_SUBHEAD = {};
+Object.entries(CRIME_TAXONOMY).forEach(([head,subs])=> subs.forEach(s=> HEAD_OF_SUBHEAD[s]=head));
+
+// CaseCategory lookup (matches CaseMaster.CaseCategoryID / CrimeNo prefix digit)
+const CASE_CATEGORIES = [
+  {code:"1", name:"FIR", weight:0.78},
+  {code:"3", name:"UDR", weight:0.06},
+  {code:"8", name:"Zero FIR", weight:0.08},
+  {code:"4", name:"PAR", weight:0.08},
+];
+function pickCaseCategory(){
+  const r = rng(); let acc=0;
+  for(const c of CASE_CATEGORIES){ acc+=c.weight; if(r<=acc) return c; }
+  return CASE_CATEGORIES[0];
+}
+const GRAVITY = ["Heinous","Non-Heinous"];
+const CASE_STATUSES = ["Under Investigation","Charge Sheeted","Closed — False Case","Closed — Undetected"];
+
+// generate per-district synthetic profile
+DISTRICTS.forEach((d,di)=>{
+  const urbanTier = ["Bengaluru Urban","Bengaluru Rural","Dakshina Kannada","Udupi","Belagavi","Dharwad","Mysuru"].includes(d.n) ? rnd(55,92) : rnd(18,55);
+  d.urbanization = Math.round(urbanTier);
+  d.population = Math.round(rnd(9,45)*(d.n==="Bengaluru Urban"?4.2:1)); // in lakhs
+  d.districtId = 4430 + di; // 4-digit District.DistrictID, per ER schema
+  d.policeStations = rndi(9,22);
+  d.stations = Array.from({length:d.policeStations},(_,i)=>({
+    unitId: 6000 + di*30 + i, // 4-digit Unit.UnitID
+    name: d.n.slice(0,3).toUpperCase()+" PS "+(i+1),
+    incidents: rndi(4,60)
+  })).sort((a,b)=>b.incidents-a.incidents).slice(0,8);
+  d.totalIncidents = d3.sum(d.stations, s=>s.incidents) + rndi(30,90);
+  d.historicalAvg = Math.round(d.totalIncidents * rnd(0.7,1.05));
+  d.delta = +(((d.totalIncidents - d.historicalAvg)/d.historicalAvg)*100).toFixed(1);
+  d.isHotspot = d.delta > 18 && rng() > 0.25;
+  d.peakHours = Array.from({length:24},()=> rng());
+  // bias peak hours toward evening for street crime, midday for cyber/fraud etc — just pick 2 peak bands
+  const peakBand = pick([[19,23],[0,3],[10,14],[17,21]]);
+  for(let h=peakBand[0]; h<=peakBand[1]; h++){ d.peakHours[h] = rnd(0.7,1); }
+  d.crimeRatePerLakh = +((d.totalIncidents / d.population) * 1).toFixed(1);
+  d.category = pick(CATEGORIES);              // CrimeSubHead
+  d.crimeHead = HEAD_OF_SUBHEAD[d.category];   // CrimeHead
+  d.gravity = rng() > 0.72 ? "Heinous" : "Non-Heinous";
+  d.caseCat = pickCaseCategory();
+  // sample CrimeNo per CaseMaster spec: 1-digit CaseCategory + 4-digit DistrictID + 4-digit UnitID + 4-digit Year + 5-digit serial
+  const leadUnit = d.stations[0];
+  d.sampleCrimeNo = `${d.caseCat.code}${String(d.districtId).padStart(4,'0')}${String(leadUnit.unitId).padStart(4,'0')}2026${String(rndi(1,99)).padStart(5,'0')}`;
+  // case status mix (sums to totalIncidents, roughly)
+  const statusW = [0.42,0.31,0.14,0.13];
+  d.statusMix = CASE_STATUSES.map((s,i)=>({status:s, count: Math.round(d.totalIncidents*statusW[i]*rnd(0.85,1.15))}));
+  d.riskScore = Math.round(
+    Math.min(100, Math.max(5,
+      d.delta*0.6 + d.urbanization*0.35 + (d.crimeRatePerLakh)*0.8 + rnd(-8,8)
+    ))
+  );
+});
+
+/* =========================================================
+   HEADER CLOCK
+========================================================= */
+function tickClock(){
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}) + '  ' + now.toLocaleTimeString('en-IN');
+}
+tickClock(); setInterval(tickClock,1000);
+
+/* =========================================================
+   TABS
+========================================================= */
+document.querySelectorAll('#tabs button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('#tabs button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    document.getElementById('view-'+btn.dataset.view).classList.add('active');
+    if(btn.dataset.view==='network' && !window.__netRendered){ renderNetwork(); window.__netRendered = true; }
+  });
+});
+
+/* =========================================================
+   FILTER BAR
+========================================================= */
+const districtSelect = document.getElementById('districtSelect');
+DISTRICTS.slice().sort((a,b)=>a.n.localeCompare(b.n)).forEach(d=>{
+  const opt = document.createElement('option'); opt.value = d.n; opt.textContent = d.n;
+  districtSelect.appendChild(opt);
+});
+
+const state = { district:'ALL', windowDays:30, categories:new Set() };
+
+const chipRow = document.getElementById('categoryChips');
+CATEGORIES.forEach(cat=>{
+  const chip = document.createElement('div');
+  chip.className='chip'; chip.textContent=cat;
+  chip.addEventListener('click', ()=>{
+    if(state.categories.has(cat)){ state.categories.delete(cat); chip.classList.remove('on'); }
+    else{ state.categories.add(cat); chip.classList.add('on'); }
+    refreshAll();
+  });
+  chipRow.appendChild(chip);
+});
+districtSelect.addEventListener('change', e=>{ state.district = e.target.value; selectedDistrict = state.district==='ALL'? null : DISTRICTS.find(d=>d.n===state.district); renderMap(); renderDrilldown(); refreshKPI(); });
+document.getElementById('windowSelect').addEventListener('change', e=>{ state.windowDays = +e.target.value; refreshAll(); });
+document.getElementById('resetFilters').addEventListener('click', ()=>{
+  state.district='ALL'; state.windowDays=30; state.categories.clear();
+  districtSelect.value='ALL'; document.getElementById('windowSelect').value='30';
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+  selectedDistrict = null;
+  refreshAll();
+});
+
+function windowScale(){
+  // scales counts down for shorter windows, purely illustrative
+  return {7:0.22, 30:1, 90:2.7, 365:9.8}[state.windowDays];
+}
+
+function refreshAll(){ renderMap(); renderDrilldown(); refreshKPI(); renderTrend(); renderRisk(); renderAnomalies(); renderScatter(); }
+
+/* =========================================================
+   KPI STRIP
+========================================================= */
+function refreshKPI(){
+  const ws = windowScale();
+  const list = state.district==='ALL' ? DISTRICTS : DISTRICTS.filter(d=>d.n===state.district);
+  const total = Math.round(d3.sum(list, d=>d.totalIncidents) * ws);
+  const hotspots = list.filter(d=>d.isHotspot).length;
+  const avgDelta = +(d3.mean(list, d=>d.delta)).toFixed(1);
+  const highRisk = list.filter(d=>d.riskScore>=65).length;
+  const clusters = 3; // from network model, static for demo
+
+  const kpis = [
+    {label:"Total Incidents", value:total.toLocaleString('en-IN'), delta: (avgDelta>=0?'+':'')+avgDelta+"% vs baseline", up:avgDelta>=0},
+    {label:"Active Hotspots", value:hotspots, delta: hotspots>0? hotspots+" flagged red-zone" : "none flagged", up:hotspots>0},
+    {label:"High-Risk Zones (AI)", value:highRisk, delta:"risk score ≥ 65", up:highRisk>0},
+    {label:"Network Clusters Detected", value:clusters, delta:"organized MO groupings", up:false},
+    {label:"Police Stations Reporting", value: d3.sum(list,d=>d.policeStations), delta: list.length+" district(s) in view", up:false},
+  ];
+  const strip = document.getElementById('kpiStrip');
+  strip.innerHTML = kpis.map(k=>`
+    <div class="kpi">
+      <div class="label">${k.label}</div>
+      <div class="value">${k.value}<span class="delta ${k.up?'up':'down'}">${k.delta}</span></div>
+    </div>`).join('');
+}
+
+/* =========================================================
+   HOTSPOT MAP (signature element)
+========================================================= */
+let selectedDistrict = null;
+const maxCount = d3.max(DISTRICTS, d=>d.totalIncidents);
+const colorScale = d3.scaleLinear().domain([0, maxCount*0.4, maxCount]).range(["#132436","#1B5E56","#2FD9C4"]);
+
+function renderMap(){
+  const grid = document.getElementById('mapgrid');
+  grid.innerHTML = '';
+  const maxRow = d3.max(DISTRICTS, d=>d.r);
+  const maxCol = d3.max(DISTRICTS, d=>d.c);
+  grid.style.gridTemplateRows = `repeat(${maxRow+1}, 1fr)`;
+
+  DISTRICTS.forEach(d=>{
+    const cell = document.createElement('div');
+    cell.className = 'tile' + (d.isHotspot?' hotspot':'') + (selectedDistrict && selectedDistrict.n===d.n?' selected':'');
+    cell.style.gridRow = (d.r+1);
+    cell.style.gridColumn = (d.c+1);
+    cell.style.background = colorScale(d.totalIncidents);
+    cell.title = d.n;
+
+    const dimmed = state.categories.size>0 && !state.categories.has(d.category);
+    cell.style.opacity = dimmed ? 0.35 : 1;
+
+    const count = document.createElement('div');
+    count.className='count'; count.textContent = Math.round(d.totalIncidents*windowScale());
+    cell.appendChild(count);
+
+    const label = document.createElement('div');
+    label.className='name'; label.textContent = d.n.length>12? d.n.split(' ')[0] : d.n;
+    cell.appendChild(label);
+
+    // clock ticks svg overlay
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns,"svg");
+    svg.setAttribute("viewBox","0 0 100 100"); svg.setAttribute("class","clockring");
+    for(let h=0; h<24; h++){
+      const ang = (h/24)*2*Math.PI - Math.PI/2;
+      const r1=44, r2 = 44 + d.peakHours[h]*7;
+      const x1=50+r1*Math.cos(ang), y1=50+r1*Math.sin(ang);
+      const x2=50+r2*Math.cos(ang), y2=50+r2*Math.sin(ang);
+      const line = document.createElementNS(ns,"line");
+      line.setAttribute("x1",x1);line.setAttribute("y1",y1);line.setAttribute("x2",x2);line.setAttribute("y2",y2);
+      line.setAttribute("stroke", d.peakHours[h]>0.65 ? "var(--amber)" : "rgba(255,255,255,0.12)");
+      line.setAttribute("stroke-width", d.peakHours[h]>0.65 ? 2 : 1);
+      svg.appendChild(line);
+    }
+    cell.appendChild(svg);
+
+    cell.addEventListener('click', ()=>{
+      selectedDistrict = (selectedDistrict && selectedDistrict.n===d.n) ? null : d;
+      districtSelect.value = selectedDistrict ? selectedDistrict.n : 'ALL';
+      state.district = districtSelect.value;
+      renderMap(); renderDrilldown(); refreshKPI();
+    });
+    cell.addEventListener('mousemove', (e)=> showTooltip(e, `<b>${d.n}</b><br>Incidents (window): ${Math.round(d.totalIncidents*windowScale())}<br>vs. historical avg: <span style="color:${d.delta>=0?'var(--alert-glow)':'var(--green)'}">${d.delta>=0?'+':''}${d.delta}%</span><br>CrimeHead: ${d.crimeHead} ▸ ${d.category}<br>Gravity: <span style="color:${d.gravity==='Heinous'?'var(--alert-glow)':'var(--text-dim)'}">${d.gravity}</span><br>Risk score: ${d.riskScore}/100`));
+    cell.addEventListener('mouseleave', hideTooltip);
+
+    grid.appendChild(cell);
+  });
+}
+
+function renderDrilldown(){
+  const box = document.getElementById('drilldown');
+  const title = document.getElementById('drilldownTitle');
+  const sub = document.getElementById('drilldownSub');
+  if(!selectedDistrict){
+    title.textContent = "District Drill-down";
+    sub.textContent = "Select a district tile to inspect police-station level activity and MO breakdown.";
+    box.innerHTML = '<div class="empty-hint">No district selected.<br>Click any tile on the map to drill down.</div>';
+    return;
+  }
+  const d = selectedDistrict;
+  title.textContent = d.n + " District";
+  sub.textContent = `District ID ${d.districtId} · ${d.policeStations} police stations · ${d.population} lakh population · ${d.urbanization}% urbanization`;
+  const maxPS = d3.max(d.stations, s=>s.incidents);
+  const maxStatus = d3.max(d.statusMix, s=>s.count);
+  const statusColors = ["var(--teal)","var(--green)","var(--text-faint)","var(--alert)"];
+  box.innerHTML = `
+    <div style="margin-bottom:10px; font-size:11.5px; color:var(--text-dim); line-height:1.8;">
+      CrimeHead ▸ SubHead: <b style="color:var(--teal);">${d.crimeHead} ▸ ${d.category}</b><br>
+      Sample CrimeNo (CaseMaster): <span class="mono" style="color:var(--text);">${d.sampleCrimeNo}</span>
+      &nbsp;<span class="badge ${d.caseCat.name==='FIR'?'ai':'watch'}" style="text-transform:none;">${d.caseCat.name}</span>
+      <span class="badge ${d.gravity==='Heinous'?'hot':'watch'}" style="text-transform:none; margin-left:4px;">${d.gravity}</span><br>
+      Trend: <b style="color:${d.delta>=0?'var(--alert-glow)':'var(--green)'}">${d.delta>=0?'+':''}${d.delta}% vs baseline</b>
+      ${d.isHotspot?'&nbsp;·&nbsp;<span class="badge hot">Red-zone alert</span>':''}
+    </div>
+    <div style="font-size:10.5px; text-transform:uppercase; letter-spacing:.5px; color:var(--text-faint); margin:12px 0 6px;">Incidents by police station</div>
+    ${d.stations.map(s=>`
+      <div class="ps-row">
+        <div class="ps-name">${s.name} <span class="mono" style="color:var(--text-faint); font-size:10px;">#${s.unitId}</span></div>
+        <div class="ps-bar-track"><div class="ps-bar-fill" style="width:${(s.incidents/maxPS*100).toFixed(0)}%"></div></div>
+        <div class="ps-val">${s.incidents}</div>
+      </div>`).join('')}
+    <div style="font-size:10.5px; text-transform:uppercase; letter-spacing:.5px; color:var(--text-faint); margin:14px 0 6px;">Case status (CaseStatusMaster)</div>
+    ${d.statusMix.map((s,i)=>`
+      <div class="ps-row">
+        <div class="ps-name">${s.status}</div>
+        <div class="ps-bar-track"><div class="ps-bar-fill" style="width:${(s.count/maxStatus*100).toFixed(0)}%; background:${statusColors[i]};"></div></div>
+        <div class="ps-val">${s.count}</div>
+      </div>`).join('')}
+  `;
+}
+
+/* =========================================================
+   TREND CHART
+========================================================= */
+const MONTHS = ["Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar","Apr","May","Jun","Jul"];
+function genTrendSeries(){
+  const base = 400 + (state.district!=='ALL' ? -300 : 0);
+  let v = base;
+  return MONTHS.map((m,i)=>{
+    v = Math.max(60, v + rnd(-40,55));
+    const spike = rng() > 0.83;
+    if(spike) v *= rnd(1.25,1.55);
+    return {month:m, value: Math.round(v), spike};
+  });
+}
+let trendData = genTrendSeries();
+
+function renderTrend(){
+  trendData = genTrendSeries();
+  const svg = d3.select("#trendchart");
+  svg.selectAll("*").remove();
+  const el = document.getElementById('trendchart');
+  const W = el.clientWidth || 900, H = 260;
+  svg.attr("viewBox", `0 0 ${W} ${H}`);
+  const margin = {top:16,right:20,bottom:28,left:44};
+  const iw = W-margin.left-margin.right, ih = H-margin.top-margin.bottom;
+  const g = svg.append("g").attr("transform",`translate(${margin.left},${margin.top})`);
+
+  const x = d3.scalePoint().domain(trendData.map(d=>d.month)).range([0,iw]).padding(0.5);
+  const y = d3.scaleLinear().domain([0, d3.max(trendData,d=>d.value)*1.15]).range([ih,0]);
+
+  g.append("g").attr("class","gridline-g").selectAll("line").data(y.ticks(5)).enter().append("line")
+    .attr("class","gridline").attr("x1",0).attr("x2",iw).attr("y1",y).attr("y2",y);
+
+  g.append("g").attr("class","axis").attr("transform",`translate(0,${ih})`).call(d3.axisBottom(x).tickSize(0)).call(g=>g.select(".domain").remove());
+  g.append("g").attr("class","axis").call(d3.axisLeft(y).ticks(5).tickSize(0)).call(g=>g.select(".domain").remove());
+
+  const area = d3.area().x(d=>x(d.month)).y0(ih).y1(d=>y(d.value)).curve(d3.curveMonotoneX);
+  const line = d3.line().x(d=>x(d.month)).y(d=>y(d.value)).curve(d3.curveMonotoneX);
+
+  const grad = svg.append("defs").append("linearGradient").attr("id","areaGrad").attr("x1","0").attr("y1","0").attr("x2","0").attr("y2","1");
+  grad.append("stop").attr("offset","0%").attr("stop-color","#2FD9C4").attr("stop-opacity",0.35);
+  grad.append("stop").attr("offset","100%").attr("stop-color","#2FD9C4").attr("stop-opacity",0);
+
+  g.append("path").datum(trendData).attr("fill","url(#areaGrad)").attr("d",area);
+  g.append("path").datum(trendData).attr("fill","none").attr("stroke","var(--teal)").attr("stroke-width",2).attr("d",line);
+
+  g.selectAll(".pt").data(trendData).enter().append("circle")
+    .attr("cx",d=>x(d.month)).attr("cy",d=>y(d.value))
+    .attr("r",d=>d.spike?5:3)
+    .attr("fill",d=>d.spike? "var(--amber)":"var(--teal)")
+    .attr("stroke", d=>d.spike? "#0A101C":"none").attr("stroke-width",1.5)
+    .style("cursor","pointer")
+    .on("mousemove",(e,d)=>showTooltip(e, `<b>${d.month}</b><br>Incidents: ${d.value}${d.spike?'<br><span style="color:var(--amber)">⚠ Spike vs. 6-mo average</span>':''}`))
+    .on("mouseleave", hideTooltip);
+}
+
+/* =========================================================
+   NETWORK / LINK ANALYSIS
+========================================================= */
+function buildNetworkData(){
+  const nodes = [], links = [];
+  const clusters = [
+    {id:"ring-A", label:"Chain-snatching ring — E. Bengaluru corridor", mo:["Two-wheeler pillion","Signal-point targeting","Gold chain, dusk hours"]},
+    {id:"ring-B", label:"Interstate vehicle-theft network", mo:["Duplicate key fabrication","Chop-shop resale","Cross-border (KA–AP)"]},
+    {id:"ring-C", label:"Cyber-fraud call network", mo:["KYC-update phishing","Mule account layering","OTP social engineering"]}
+  ];
+  clusters.forEach((cl,ci)=>{
+    const suspects = Array.from({length:rndi(3,4)},(_,i)=>({id:`${cl.id}-S${i}`, type:'suspect', cluster:ci, personId:`A${ci*10+i+1}`, accusedMasterId: 8000+ci*10+i, name:`Accused ${String.fromCharCode(65+i)}-${ci+1}`, io:pick(["Insp. R. Naik","SI M. Kulkarni","Insp. S. Bhat","SI A. Reddy"]), incidents: rndi(3,9), mo: cl.mo, group:cl.label}));
+    const victims = Array.from({length:rndi(3,5)},(_,i)=>{
+      const caseMasterId = 500000+ci*40+i;
+      return {id:`${cl.id}-V${i}`, type:'victim', cluster:ci, caseMasterId, crimeNo:`1${String(4430+rndi(0,30)).padStart(4,'0')}${String(6000+rndi(0,600)).padStart(4,'0')}2026${String(rndi(1,999)).padStart(5,'0')}`, name:`Victim — CaseMasterID ${caseMasterId}`, incidents:1, group:cl.label};
+    });
+    const locations = Array.from({length:rndi(2,3)},(_,i)=>({id:`${cl.id}-L${i}`, type:'location', cluster:ci, unitId: 6000+ci*11+i, name:pick(DISTRICTS).n+" — "+pick(["MG Rd","Ring Rd","Bus Stand","Market Circle","Highway Toll"])+" PS", incidents:rndi(4,12), group:cl.label}));
+    nodes.push(...suspects, ...victims, ...locations);
+    suspects.forEach(s=>{
+      victims.forEach(v=>{ if(rng()>0.45) links.push({source:s.id, target:v.id, cluster:ci}); });
+      locations.forEach(l=>{ if(rng()>0.3) links.push({source:s.id, target:l.id, cluster:ci}); });
+    });
+    // link locations to victims occasionally too
+    locations.forEach(l=>{ victims.forEach(v=>{ if(rng()>0.75) links.push({source:l.id, target:v.id, cluster:ci}); }); });
+  });
+  return {nodes, links, clusters};
+}
+const netData = buildNetworkData();
+
+function renderNetwork(){
+  const svgEl = document.getElementById('netviz');
+  const W = svgEl.clientWidth || 800, H = 480;
+  const svg = d3.select("#netviz").attr("viewBox",`0 0 ${W} ${H}`);
+  svg.selectAll("*").remove();
+
+  const clusterColors = ["#E5483C","#F5A623","#2FD9C4"];
+  const typeColor = n => n.type==='suspect' ? '#FF6B5B' : n.type==='victim' ? '#2FD9C4' : '#F5A623';
+  const repeatOffender = n => n.type==='suspect' && n.incidents>=6;
+
+  const link = svg.append("g").selectAll("line").data(netData.links).enter().append("line")
+    .attr("stroke", d=>clusterColors[d.cluster]).attr("stroke-opacity",0.25).attr("stroke-width",1.2);
+
+  const node = svg.append("g").selectAll("circle").data(netData.nodes).enter().append("circle")
+    .attr("r", d=> d.type==='location' ? 9 : (repeatOffender(d)?10:7))
+    .attr("fill", d=> repeatOffender(d) ? '#9A8CF2' : typeColor(d))
+    .attr("stroke","#0A101C").attr("stroke-width",1.5)
+    .style("cursor","grab")
+    .on("click",(e,d)=>showNodePanel(d))
+    .on("mousemove",(e,d)=>showTooltip(e, `<b>${d.name}</b><br>${d.type.toUpperCase()}<br>Linked incidents: ${d.incidents}`))
+    .on("mouseleave", hideTooltip)
+    .call(d3.drag()
+      .on("start",(e,d)=>{ if(!e.active) sim.alphaTarget(0.3).restart(); d.fx=d.x; d.fy=d.y; })
+      .on("drag",(e,d)=>{ d.fx=e.x; d.fy=e.y; })
+      .on("end",(e,d)=>{ if(!e.active) sim.alphaTarget(0); d.fx=null; d.fy=null; }));
+
+  const sim = d3.forceSimulation(netData.nodes)
+    .force("link", d3.forceLink(netData.links).id(d=>d.id).distance(55).strength(0.5))
+    .force("charge", d3.forceManyBody().strength(-90))
+    .force("center", d3.forceCenter(W/2,H/2))
+    .force("cluster", clusterForce())
+    .force("collide", d3.forceCollide(16))
+    .on("tick", ()=>{
+      link.attr("x1",d=>d.source.x).attr("y1",d=>d.source.y).attr("x2",d=>d.target.x).attr("y2",d=>d.target.y);
+      node.attr("cx",d=>d.x).attr("cy",d=>d.y);
+    });
+
+  function clusterForce(){
+    const centers = [[W*0.22,H*0.3],[W*0.5,H*0.72],[W*0.78,H*0.3]];
+    return alpha => {
+      netData.nodes.forEach(n=>{
+        const c = centers[n.cluster];
+        n.vx += (c[0]-n.x)*0.012*alpha;
+        n.vy += (c[1]-n.y)*0.012*alpha;
+      });
+    };
+  }
+}
+
+function showNodePanel(d){
+  const panel = document.getElementById('nodepanel');
+  const roleLabel = d.type==='suspect' ? (d.incidents>=6?"Repeat offender — accused":"Accused") : d.type==='victim' ? "Victim (linked to CaseMaster)" : "Unit / recurring location";
+  panel.innerHTML = `
+    <h4>${d.name}</h4>
+    <div class="role">${roleLabel}</div>
+    <div class="field"><div class="k">Linked network</div><div class="v">${d.group}</div></div>
+    ${d.type==='suspect' ? `
+      <div class="field"><div class="k">PersonID · AccusedMasterID</div><div class="v mono">${d.personId} · #${d.accusedMasterId}</div></div>
+      <div class="field"><div class="k">Investigating officer</div><div class="v">${d.io}</div></div>` : ''}
+    ${d.type==='victim' ? `<div class="field"><div class="k">CrimeNo (CaseMaster)</div><div class="v mono">${d.crimeNo}</div></div>` : ''}
+    ${d.type==='location' ? `<div class="field"><div class="k">Unit.UnitID</div><div class="v mono">#${d.unitId}</div></div>` : ''}
+    <div class="field"><div class="k">Linked incidents</div><div class="v">${d.incidents}</div></div>
+    ${d.mo ? `<div class="field"><div class="k">Modus operandi</div><div class="v">${d.mo.map(t=>`<span class="mo-tag">${t}</span>`).join('')}</div></div>` : ''}
+    <div class="field"><div class="k">Jurisdictions touched</div><div class="v">${rndi(1,3)} district(s)</div></div>
+  `;
+}
+
+/* =========================================================
+   PREDICTIVE RISK
+========================================================= */
+function tierOf(score){ return score>=75?["Critical","var(--alert-glow)"] : score>=55?["Elevated","var(--amber)"] : score>=35?["Moderate","var(--teal)"] : ["Low","var(--green)"]; }
+
+function renderRisk(){
+  const list = (state.district==='ALL'?DISTRICTS:DISTRICTS.filter(d=>d.n===state.district))
+    .slice().sort((a,b)=>b.riskScore-a.riskScore).slice(0,10);
+  const box = document.getElementById('riskList');
+  box.innerHTML = list.map((d,i)=>{
+    const [tierName,tierColor] = tierOf(d.riskScore);
+    return `<div class="riskrow">
+      <div class="rank">${i+1}</div>
+      <div class="riskname">${d.n}</div>
+      <div class="risktrack"><div class="riskfill" style="width:${d.riskScore}%; background:${tierColor};"></div></div>
+      <div class="riskscore">${d.riskScore}</div>
+      <div class="risktier" style="color:${tierColor};">${tierName}</div>
+    </div>`;
+  }).join('');
+}
+
+/* =========================================================
+   ANOMALY DETECTION
+========================================================= */
+const anomalyTemplates = [
+  d=>`Unusual clustering of ${d.category.toLowerCase()} reports within a 2 km radius over 48 hours — spatial density 3.1× the district's rolling average.`,
+  d=>`A ${pick(CATEGORIES).toLowerCase()} pattern typically seen in daytime hours shifted to a 1–4 AM window across 4 linked incidents.`,
+  d=>`Victim demographic profile diverges sharply from the district's typical ${d.category.toLowerCase()} case history, suggesting a possible new MO variant.`,
+  d=>`Reporting delay for ${d.category.toLowerCase()} cases dropped from a 6-day to a same-day average, inconsistent with regional filing trends.`,
+  d=>`Cross-jurisdiction overlap detected: near-identical MO logged in ${pick(DISTRICTS).n} within the same week.`
+];
+function renderAnomalies(){
+  const pool = state.district==='ALL' ? DISTRICTS : DISTRICTS.filter(d=>d.n===state.district);
+  const sample = d3.shuffle(pool.slice()).slice(0, Math.min(5, pool.length));
+  const box = document.getElementById('anomalyList');
+  box.innerHTML = sample.map((d,i)=>{
+    const desc = pick(anomalyTemplates)(d);
+    const conf = rndi(72,96);
+    return `<div class="anomaly-card">
+      <div class="top">
+        <span class="id mono">${d.sampleCrimeNo} · ${d.n}</span>
+        <span class="conf">${conf}% confidence</span>
+      </div>
+      <div class="desc">${desc}</div>
+      <div class="tags">
+        <span class="mo-tag" style="color:var(--amber); background:rgba(245,166,35,.14); border-color:rgba(245,166,35,.3);">${d.crimeHead} ▸ ${d.category}</span>
+        <span class="mo-tag" style="color:${d.gravity==='Heinous'?'var(--alert-glow)':'var(--text-dim)'}; background:transparent; border-color:var(--border);">${d.gravity}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* =========================================================
+   SOCIO-ECONOMIC SCATTER
+========================================================= */
+function renderScatter(){
+  const svg = d3.select("#scatter");
+  svg.selectAll("*").remove();
+  const el = document.getElementById('scatter');
+  const W = el.clientWidth || 900, H = 320;
+  svg.attr("viewBox",`0 0 ${W} ${H}`);
+  const margin={top:16,right:24,bottom:36,left:48};
+  const iw=W-margin.left-margin.right, ih=H-margin.top-margin.bottom;
+  const g = svg.append("g").attr("transform",`translate(${margin.left},${margin.top})`);
+
+  const x = d3.scaleLinear().domain([10,95]).range([0,iw]);
+  const y = d3.scaleLinear().domain([0, d3.max(DISTRICTS,d=>d.crimeRatePerLakh)*1.15]).range([ih,0]);
+  const r = d3.scaleSqrt().domain(d3.extent(DISTRICTS,d=>d.population)).range([4,22]);
+
+  g.append("g").attr("class","gridline-g").selectAll("line").data(y.ticks(5)).enter().append("line")
+    .attr("class","gridline").attr("x1",0).attr("x2",iw).attr("y1",y).attr("y2",y);
+
+  g.append("g").attr("class","axis").attr("transform",`translate(0,${ih})`).call(d3.axisBottom(x).ticks(6).tickFormat(d=>d+"%")).call(g=>g.select(".domain").attr("stroke","var(--border)"));
+  g.append("g").attr("class","axis").call(d3.axisLeft(y).ticks(5)).call(g=>g.select(".domain").attr("stroke","var(--border)"));
+
+  g.append("text").attr("x",iw/2).attr("y",ih+32).attr("text-anchor","middle").attr("fill","var(--text-faint)").attr("font-size",10.5).text("Urbanization rate →");
+  g.append("text").attr("transform","rotate(-90)").attr("x",-ih/2).attr("y",-34).attr("text-anchor","middle").attr("fill","var(--text-faint)").attr("font-size",10.5).text("Incidents per lakh population →");
+
+  g.selectAll(".scat-dot").data(DISTRICTS).enter().append("circle")
+    .attr("class","scat-dot")
+    .attr("cx",d=>x(d.urbanization)).attr("cy",d=>y(d.crimeRatePerLakh)).attr("r",d=>r(d.population))
+    .attr("fill", d=> tierOf(d.riskScore)[1]).attr("fill-opacity",0.55)
+    .attr("stroke", d=> tierOf(d.riskScore)[1]).attr("stroke-width",1.2)
+    .style("cursor","pointer")
+    .on("mousemove",(e,d)=>showTooltip(e, `<b>${d.n}</b><br>Urbanization: ${d.urbanization}%<br>Crime rate: ${d.crimeRatePerLakh}/lakh<br>Population: ${d.population} lakh<br>Risk tier: ${tierOf(d.riskScore)[0]}`))
+    .on("mouseleave", hideTooltip);
+}
+
+/* =========================================================
+   TOOLTIP
+========================================================= */
+const tooltipEl = document.getElementById('tooltip');
+function showTooltip(e, html){
+  tooltipEl.innerHTML = html;
+  tooltipEl.style.display = 'block';
+  const x = e.clientX + 16, y = e.clientY + 16;
+  tooltipEl.style.left = Math.min(x, window.innerWidth-240) + 'px';
+  tooltipEl.style.top = Math.min(y, window.innerHeight-120) + 'px';
+}
+function hideTooltip(){ tooltipEl.style.display='none'; }
+
+/* =========================================================
+   INIT
+========================================================= */
+refreshAll();
+window.addEventListener('resize', ()=>{ renderTrend(); renderScatter(); if(window.__netRendered) renderNetwork(); });
+</script>
+</body>
+</html>
